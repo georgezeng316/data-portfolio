@@ -1,0 +1,15 @@
+# Large datasets
+risk-anomaly-detection/data/raw/
+risk-anomaly-detection/data/processed/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Python cache
+__pycache__/
+
+# Models (optional)
+*.pkl
+
+# README Templates
+README Templates/
