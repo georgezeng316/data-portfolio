@@ -1,0 +1,172 @@
+import pandas as pd
+
+from datetime import datetime
+
+import requests
+
+from pathlib import Path
+
+# For starting at different positions in main loop. Used for testing
+from itertools import islice
+
+
+# Creates the ../data/raw directory if it doesn't exist yet
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+RAW_DIR = BASE_DIR / "data" / "raw"
+
+RAW_DIR.mkdir(
+    parents=True,
+    exist_ok=True
+)
+
+
+# Create Dataset Configuration
+DATASETS = {
+    "hospitals": "xubh-q36u",
+    "hcahps": "dgck-syfz",
+    "unplanned_visits": "632h-zaca",
+    "timely_care": "yv7e-xc69",
+    "spending": "rrqw-56er"
+}
+
+
+# Build URL Generator
+def build_url(dataset_id, offset):
+
+    return (
+        "https://data.cms.gov/provider-data/"
+        f"api/1/datastore/query/{dataset_id}/0"
+        f"?offset={offset}"
+    )
+
+
+# Download Function
+def download_dataset(name, dataset_id):
+
+    all_records = []
+
+    offset = 0
+
+    print(f"Downloading {name}...")
+
+    while True:
+
+        url = build_url(dataset_id, offset)
+
+        # GET request to server
+        response = requests.get(url)
+
+        # # Status 200 means good
+        # print(f"\nStatus Code: {response.status_code}")
+
+        # Save data from the response
+        data = response.json()
+
+        # Extracts a list of key-value pairs (dictionary) from data
+        records = data["results"]
+
+        all_records.extend(records)
+
+        print(
+            f"{name}: "
+            f"{len(all_records)} / "
+            f"{data["count"]}"
+        )
+
+        if len(all_records) >= data["count"]:
+            break
+
+        limit = data["query"]["limit"]
+        
+        offset += limit
+
+    df = pd.DataFrame(all_records)
+
+
+    # # Checking for pagination for each dataset before automating extraction
+    # url = build_url(dataset_id, offset=0)
+
+    # print(f"Downloading {name}...")
+
+    # response = requests.get(url)
+
+    # data = response.json()
+
+    # print(data["query"])
+
+    # df = pd.DataFrame(data["results"])
+
+    # print(
+    #     "Records Returned:",
+    #     len(df)
+    # )
+
+    # print(
+    #     "Total Records Available:",
+    #     data["count"]
+    # )
+
+    print("API Count:",
+        data["count"]
+    )
+
+    expected_count = data["count"]
+
+    if len(all_records) != expected_count:
+        print("WARNING: Extraction count mismatch")
+    else:
+        print("Extraction validated")
+
+    file_path = RAW_DIR / f"{name}.csv"
+
+    df.to_csv(
+        file_path,
+        index=False
+    )
+
+    print(
+        f"Saved to: {file_path}"
+    )
+        
+    return len(df)
+
+    # # Check what the data type is. Usually either a dictionary or list
+    # print(type(data))
+
+    # # If it's a dictionary, great. Check the keys
+    # if isinstance(data, dict):
+    #     print(data.keys())
+
+    # print("\nFirst 3 records:")
+
+    # # Check the first 3 records to see the structure
+    # print(data["results"][:3])
+
+    # return
+
+
+# Main Loop
+total_rows = 0
+
+for name, dataset_id in DATASETS.items():
+
+    rows = download_dataset(
+        name,
+        dataset_id
+    )
+    
+    total_rows += rows
+
+    # break   # Stop loop after first dataset for checks
+    
+
+print("\nExtraction Complete")
+
+print(
+    f"Total Rows: {total_rows}"
+)
+
+print(
+    f"Timestamp: {datetime.now()}"
+)

@@ -1,6 +1,8 @@
 # Large datasets
 risk-anomaly-detection/data/raw/
 risk-anomaly-detection/data/processed/
+healthcare-quality-monitoring/data/raw
+healthcare-quality-monitoring/data/processed
 
 # Jupyter checkpoints
 .ipynb_checkpoints/
@@ -10,6 +12,9 @@ __pycache__/
 
 # Models (optional)
 *.pkl
+
+# Environment Variables
+.env
 
 # README Templates
 .README_Templates/
