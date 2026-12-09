@@ -50,51 +50,43 @@ def write_audit_record(
     )
 
 # Load Processed File
+# Explicitly force string datatype for fields that are only numerical but must be preserved as is
+# i.e. in case of leading zeros
 dim_hospitals = pd.read_csv(
-    PROCESSED_DIR / "dim_hospitals.csv"
+    PROCESSED_DIR / "dim_hospitals.csv",
+    dtype={
+        "facility_id": str,
+        "zip_code": str
+    }
 )
 
 fact_hcahps = pd.read_csv(
-    PROCESSED_DIR / "fact_hcahps.csv"
+    PROCESSED_DIR / "fact_hcahps.csv",
+    dtype={
+        "facility_id": str,
+        "patient_survey_star_rating_footnote": str
+    }
 )
 
 fact_unplanned_visits = pd.read_csv(
-    PROCESSED_DIR / "fact_unplanned_visits.csv"
+    PROCESSED_DIR / "fact_unplanned_visits.csv",
+    dtype={
+        "facility_id": str
+    }
 )
 
 fact_timely_care = pd.read_csv(
-    PROCESSED_DIR / "fact_timely_care.csv"
+    PROCESSED_DIR / "fact_timely_care.csv",
+    dtype={
+        "facility_id": str
+    }
 )
 
 fact_spending = pd.read_csv(
-    PROCESSED_DIR / "fact_spending.csv"
-)
-
-# Explicitly force string datatype for fields that are only numerical but must be preserved as is
-# i.e. in case of leading zeros
-dim_hospitals[["facility_id","zip_code"]] = (
-    dim_hospitals[["facility_id","zip_code"]]
-    .astype(str)
-)
-
-fact_hcahps["facility_id"] = (
-    fact_hcahps["facility_id"]
-    .astype(str)
-)
-
-fact_unplanned_visits["facility_id"] = (
-    fact_unplanned_visits["facility_id"]
-    .astype(str)
-)
-
-fact_timely_care["facility_id"] = (
-    fact_timely_care["facility_id"]
-    .astype(str)
-)
-
-fact_spending["facility_id"] = (
-    fact_spending["facility_id"]
-    .astype(str)
+    PROCESSED_DIR / "fact_spending.csv",
+    dtype={
+        "facility_id": str
+    }
 )
 
 # Truncate existing tables to keep the columns and their data types and the PRIMARY KEY constraint for facility_id
@@ -168,7 +160,6 @@ with engine.begin() as conn:
         "TRUNCATE TABLE fact_timely_care;"
     )
 
-
 fact_timely_care.to_sql(
     "fact_timely_care",
     engine,
@@ -189,7 +180,6 @@ with engine.begin() as conn:
     conn.exec_driver_sql(
         "TRUNCATE TABLE fact_spending;"
     )
-
 
 fact_spending.to_sql(
     "fact_spending",
@@ -228,3 +218,6 @@ print(
 print(
     f"fact_spending: {len(fact_spending)}"
 )
+
+# After script runs, check the counts of rows loaded into PostgreSQL against the processed datasets in Python
+# If they match, then all good

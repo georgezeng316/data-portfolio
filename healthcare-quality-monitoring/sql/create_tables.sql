@@ -9,8 +9,9 @@ CREATE TABLE dim_hospitals (
 	hospital_type VARCHAR(100),
 	hospital_ownership VARCHAR(100),
 	emergency_services VARCHAR(10),
-	overall_rating VARCHAR(20),
-	birthing_friendly VARCHAR(10)
+	birthing_friendly VARCHAR(10),
+	overall_rating INTEGER,
+	overall_rating_footnote VARCHAR(10)
 );
 
 CREATE TABLE fact_hcahps (
@@ -19,8 +20,10 @@ CREATE TABLE fact_hcahps (
 	hcahps_measure_id VARCHAR(100),
 	hcahps_question TEXT,
 	hcahps_answer_description TEXT,
-	patient_survey_star_rating VARCHAR(50),
-	hcahps_answer_percent VARCHAR(50),
+	patient_survey_star_rating INTEGER,
+	patient_survey_star_rating_footnote VARCHAR(10),
+	hcahps_answer_percent INTEGER,
+	hcahps_answer_percent_footnote VARCHAR(10),
 	start_date DATE,
 	end_date DATE
 );
@@ -30,9 +33,10 @@ CREATE TABLE fact_unplanned_visits (
 	facility_id VARCHAR(20),
 	measure_id VARCHAR(100),
 	measure_name TEXT,
-	score VARCHAR(50),
 	compared_to_national VARCHAR(100),
-	denominator VARCHAR(50),
+	score DECIMAL(4, 1),
+	denominator INTEGER,
+	footnote VARCHAR(10),
 	start_date DATE,
 	end_date DATE
 );
@@ -40,11 +44,15 @@ CREATE TABLE fact_unplanned_visits (
 CREATE TABLE fact_timely_care (
 	id SERIAL PRIMARY KEY,
 	facility_id VARCHAR(20),
+	condition VARCHAR(100),
 	measure_id VARCHAR(100),
 	measure_name TEXT,
 	score VARCHAR(50),
-	condition VARCHAR(100),
-	sample VARCHAR(50),
+	score_numeric DECIMAL(6, 2),
+	score_category VARCHAR(10),
+	score_category_rank INTEGER,
+	sample INTEGER,
+	footnote VARCHAR(10),
 	start_date DATE,
 	end_date DATE
 );
@@ -54,7 +62,8 @@ CREATE TABLE fact_spending (
 	facility_id VARCHAR(20),
 	measure_id VARCHAR(100),
 	measure_name TEXT,
-	score VARCHAR(50),
+	score DECIMAL(4, 2),
+	footnote VARCHAR(10),
 	start_date DATE,
 	end_date DATE
 );
