@@ -68,12 +68,25 @@ CREATE TABLE fact_spending (
 	end_date DATE
 );
 
+--need to add footnote crosswalk
+--also needs to be done in Python
+
 CREATE TABLE etl_audit_log (
-    load_id SERIAL PRIMARY KEY,
-    load_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    audit_id SERIAL PRIMARY KEY,
+	run_id VARCHAR(36) NOT NULL,
+	load_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     dataset_name VARCHAR(100),
     rows_loaded INTEGER,
 	missing_values INTEGER,
-    errors_detected INTEGER,
+    error_message VARCHAR(50),
     status VARCHAR(50)
+);
+
+CREATE TABLE data_quality_metrics ( --add # of rows, # of columns, 
+    metric_id SERIAL PRIMARY KEY,
+	run_id VARCHAR(36) NOT NULL,
+    check_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    dataset_name VARCHAR(100),
+    metric_name VARCHAR(100),
+    metric_value NUMERIC
 );

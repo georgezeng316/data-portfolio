@@ -1,12 +1,17 @@
 import pandas as pd
 
-from utils.paths import RAW_DIR
 from utils.paths import PROCESSED_DIR
+from pathlib import Path
 
 import os
 from dotenv import load_dotenv
 
 from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine
+
+from datetime import datetime
+
+
 
 # Load variables from .env file
 load_dotenv()
@@ -19,205 +24,101 @@ engine = create_engine(
     f"postgresql+psycopg2://postgres:{password}@localhost:5432/healthcare_quality"
 )
 
+
 # # Test Connection
 # with engine.connect() as conn:
 #     print("Successfully connected to PostgreSQL!")
 
-# Function for creating an audit entry for reach dataset
-def write_audit_record(
-    dataset_name,
-    dataframe,
-    engine,
-    status="SUCCESS",
-    errors_detected=0
-):
 
-    audit_record = pd.DataFrame([
-        {
-            "dataset_name": dataset_name,
-            "rows_loaded": len(dataframe),
-            "missing_values": dataframe.isnull().sum().sum(),
-            "errors_detected": errors_detected,
-            "status": status
-        }
-    ])
+# Columns that should stay strings so leading zeros and IDs aren't mangled
+STR_COLS = ["facility_id", "zip_code", "state", "measure_id", "patient_survey_star_rating_footnote"]
 
-    audit_record.to_sql(
-        "etl_audit_log",
-        engine,
-        if_exists="append",
-        index=False
-    )
 
-# Load Processed File
+# Read tables from CSV files after transform
 # Explicitly force string datatype for fields that are only numerical but must be preserved as is
 # i.e. in case of leading zeros
-dim_hospitals = pd.read_csv(
-    PROCESSED_DIR / "dim_hospitals.csv",
-    dtype={
-        "facility_id": str,
-        "zip_code": str
-    }
-)
+def _read_table_csv(csv_path: Path) -> pd.DataFrame:
+    # Read header first so we only apply dtype=str to columns present in that CSV
+    header_cols = pd.read_csv(csv_path, nrows=0).columns
+    dtype_map = {col: str for col in STR_COLS if col in header_cols}
+    return pd.read_csv(csv_path, dtype=dtype_map)
 
-fact_hcahps = pd.read_csv(
-    PROCESSED_DIR / "fact_hcahps.csv",
-    dtype={
-        "facility_id": str,
-        "patient_survey_star_rating_footnote": str
-    }
-)
 
-fact_unplanned_visits = pd.read_csv(
-    PROCESSED_DIR / "fact_unplanned_visits.csv",
-    dtype={
-        "facility_id": str
-    }
-)
+# Function that will run this load.py using run_id
+def run(
+    engine: Engine,
+    processed_dir: Path,
+    run_id: str | None = None,
+) -> dict[str, int]:
+    """
+    Reads transformed CSVs for all 5 tables from `processed_dir`, loads them into
+    PostgreSQL in dependency order, and logs results to `etl_audit_log`.
+    """
+    run_id = run_id or datetime.now().strftime("%Y%m%d_%H%M%S")
+    audit_records = []
+    loaded_counts = {}
 
-fact_timely_care = pd.read_csv(
-    PROCESSED_DIR / "fact_timely_care.csv",
-    dtype={
-        "facility_id": str
-    }
-)
+    # Enforce load order: dimension table first, then fact tables
+    load_order = [
+        "dim_hospitals",
+        "fact_hcahps",
+        "fact_unplanned_visits",
+        "fact_timely_care",
+        "fact_spending",
+    ]
 
-fact_spending = pd.read_csv(
-    PROCESSED_DIR / "fact_spending.csv",
-    dtype={
-        "facility_id": str
-    }
-)
+    try:
+        for table_name in load_order:
+            csv_path = processed_dir / f"{table_name}.csv"
+            try:
+                df = _read_table_csv(csv_path)
+                with engine.begin() as conn:
+                    conn.exec_driver_sql(f"TRUNCATE TABLE {table_name} RESTART IDENTITY CASCADE;")
+                    df.to_sql(
+                        table_name,
+                        conn,   # Pass `conn` (not `engine`) so truncate + insert are atomic
+                        if_exists="append",
+                        index=False,
+                        method="multi",
+                        chunksize=10000,
+                    )
+                row_count = len(df)
+                loaded_counts[table_name] = row_count
+                audit_records.append({
+                    "run_id": run_id,
+                    "load_timestamp": datetime.now(),
+                    "dataset_name": table_name,
+                    "rows_loaded": row_count,
+                    "missing_values": df.isnull().sum().sum(),
+                    "error_message": None,
+                    "status": "SUCCESS"
+                })
+                # Print Status Update
+                print("Table Loaded Successfully")
 
-# Truncate existing tables to keep the columns and their data types and the PRIMARY KEY constraint for facility_id
-# Load to PostgreSQL and write each table's audit record
-with engine.begin() as conn:
+                print(
+                    f"{table_name}: {len(table_name)}"
+                )
+            except Exception as e:
+                audit_records.append({
+                    "run_id": run_id,
+                    "load_timestamp": datetime.now(),
+                    "dataset_name": table_name,
+                    "rows_loaded": 0,
+                    "missing_values": 0,
+                    "error_message": str(e)[:500],
+                    "status": "FAILED"
+                })
+                raise
 
-    conn.exec_driver_sql(
-        "TRUNCATE TABLE dim_hospitals;"
-    )
+        return loaded_counts
 
-dim_hospitals.to_sql(
-    "dim_hospitals",
-    engine,
-    if_exists="append",
-    index=False,
-    chunksize=10000,
-    method="multi"
-)
+    finally:
+        if audit_records:
+            pd.DataFrame(audit_records).to_sql(
+            "etl_audit_log", engine, if_exists="append", index=False
+        )
 
-write_audit_record(
-    "dim_hospitals",
-    dim_hospitals,
-    engine
-)
 
-with engine.begin() as conn:
-
-    conn.exec_driver_sql(
-        "TRUNCATE TABLE fact_hcahps;"
-    )
-
-fact_hcahps.to_sql(
-    "fact_hcahps",
-    engine,
-    if_exists="append",
-    index=False,
-    chunksize=10000,
-    method="multi"
-)
-
-write_audit_record(
-    "fact_hcahps",
-    fact_hcahps,
-    engine
-)
-
-with engine.begin() as conn:
-
-    conn.exec_driver_sql(
-        "TRUNCATE TABLE fact_unplanned_visits;"
-    )
-
-fact_unplanned_visits.to_sql(
-    "fact_unplanned_visits",
-    engine,
-    if_exists="append",
-    index=False,
-    chunksize=10000,
-    method="multi"
-)
-
-write_audit_record(
-    "fact_unplanned_visits",
-    fact_unplanned_visits,
-    engine
-)
-
-with engine.begin() as conn:
-
-    conn.exec_driver_sql(
-        "TRUNCATE TABLE fact_timely_care;"
-    )
-
-fact_timely_care.to_sql(
-    "fact_timely_care",
-    engine,
-    if_exists="append",
-    index=False,
-    chunksize=10000,
-    method="multi"
-)
-
-write_audit_record(
-    "fact_timely_care",
-    fact_timely_care,
-    engine
-)
-
-with engine.begin() as conn:
-
-    conn.exec_driver_sql(
-        "TRUNCATE TABLE fact_spending;"
-    )
-
-fact_spending.to_sql(
-    "fact_spending",
-    engine,
-    if_exists="append",
-    index=False,
-    chunksize=10000,
-    method="multi"
-)
-
-write_audit_record(
-    "fact_spending",
-    fact_spending,
-    engine
-)
-
-# Print Status Updates
-print("Tables Loaded Successfully")
-
-print(
-    f"dim_hospitals: {len(dim_hospitals)}"
-)
-
-print(
-    f"fact_hcahps: {len(fact_hcahps)}"
-)
-
-print(
-    f"fact_unplanned_visits: {len(fact_unplanned_visits)}"
-)
-
-print(
-    f"fact_timely_care: {len(fact_timely_care)}"
-)
-
-print(
-    f"fact_spending: {len(fact_spending)}"
-)
-
-# After script runs, check the counts of rows loaded into PostgreSQL against the processed datasets in Python
-# If they match, then all good
+if __name__ == "__main__":
+    run(engine, PROCESSED_DIR)
