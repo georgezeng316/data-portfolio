@@ -11,6 +11,7 @@ from etl import data_quality_checks
 import os
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine
 
 
 
@@ -27,7 +28,7 @@ engine = create_engine(
 
 
 # Function that will run transform.py using run_id
-def run(run_id: str | None = None):
+def run(engine: Engine, run_id: str | None = None):
     # Fallback if transform.py is run standalone outside run_pipeline.py
     run_id = run_id or datetime.now().strftime("%Y%m%d_%H%M%S")
 

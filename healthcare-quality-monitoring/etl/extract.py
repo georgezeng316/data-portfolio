@@ -4,21 +4,13 @@ from datetime import datetime
 
 import requests
 
-from pathlib import Path
+from utils.paths import RAW_DIR
 
 # For starting at different positions in main loop. Used for testing
 from itertools import islice
 
+from sqlalchemy.engine import Engine
 
-# Creates the ../data/raw directory if it doesn't exist yet
-BASE_DIR = Path(__file__).resolve().parent.parent
-
-RAW_DIR = BASE_DIR / "data" / "raw"
-
-RAW_DIR.mkdir(
-    parents=True,
-    exist_ok=True
-)
 
 
 # Create Dataset Configuration
@@ -147,26 +139,33 @@ def download_dataset(name, dataset_id):
 
 
 # Main Loop
-total_rows = 0
+def run(engine: Engine | None = None, run_id: str | None = None):
+    # Fallback if extract.py is run standalone outside of run_pipeline.py
+    run_id = run_id or datetime.now().strftime("%Y%m%d_%H%M%S")
 
-for name, dataset_id in DATASETS.items():
+    total_rows = 0
 
-    rows = download_dataset(
-        name,
-        dataset_id
+    for name, dataset_id in DATASETS.items():
+
+        rows = download_dataset(
+            name,
+            dataset_id
+        )
+        
+        total_rows += rows
+
+        # break   # Stop loop after first dataset for checks
+        
+
+    print("\nExtraction Complete")
+
+    print(
+        f"Total Rows: {total_rows}"
     )
-    
-    total_rows += rows
 
-    # break   # Stop loop after first dataset for checks
-    
+    print(
+        f"Timestamp: {datetime.now()}"
+    )
 
-print("\nExtraction Complete")
-
-print(
-    f"Total Rows: {total_rows}"
-)
-
-print(
-    f"Timestamp: {datetime.now()}"
-)
+if __name__ == "__main__":
+    run()

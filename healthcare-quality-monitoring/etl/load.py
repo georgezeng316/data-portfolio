@@ -47,7 +47,6 @@ def _read_table_csv(csv_path: Path) -> pd.DataFrame:
 # Function that will run this load.py using run_id
 def run(
     engine: Engine,
-    processed_dir: Path,
     run_id: str | None = None,
 ) -> dict[str, int]:
     """
@@ -69,7 +68,7 @@ def run(
 
     try:
         for table_name in load_order:
-            csv_path = processed_dir / f"{table_name}.csv"
+            csv_path = PROCESSED_DIR / f"{table_name}.csv"
             try:
                 df = _read_table_csv(csv_path)
                 with engine.begin() as conn:
@@ -86,7 +85,7 @@ def run(
                 loaded_counts[table_name] = row_count
                 audit_records.append({
                     "run_id": run_id,
-                    "load_timestamp": datetime.now(),
+                    "load_timestamp": datetime.now(),   # Rename to timestamp
                     "dataset_name": table_name,
                     "rows_loaded": row_count,
                     "missing_values": df.isnull().sum().sum(),
@@ -95,9 +94,10 @@ def run(
                 })
                 # Print Status Update
                 print("Table Loaded Successfully")
-
                 print(
-                    f"{table_name}: {len(table_name)}"
+                    f"{table_name}"
+                    f"rows: {len(df)}"
+                    f"columns: {len(df.columns)}"
                 )
             except Exception as e:
                 audit_records.append({
@@ -121,4 +121,4 @@ def run(
 
 
 if __name__ == "__main__":
-    run(engine, PROCESSED_DIR)
+    run(engine)

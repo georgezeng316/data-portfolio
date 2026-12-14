@@ -1,41 +1,50 @@
+import pandas as pd
+
 import time
 import traceback
 from etl import extract, transform, load
 
 from datetime import datetime
-import uuid
+
+import os
+from dotenv import load_dotenv
+
+from sqlalchemy import create_engine
 
 
 
-# Move this function into run_pipeline.py later
+# Load variables from .env file
+load_dotenv()
+
+# Retrieve the password from the .env file
+password = os.getenv("DB_PASSWORD")
+
+# dialect+driver://username:password@host:port/database
+engine = create_engine(
+    f"postgresql+psycopg2://postgres:{password}@localhost:5432/healthcare_quality"
+)
+
+
 # Run this function before and after each ETL step
 # Function for creating an audit entry for reach dataset
 def write_audit_record(
+    run_id,
     dataset_name,
     dataframe,
-    engine,
-    status="SUCCESS",
-    errors_detected=0
+    engine
 ):
 
     audit_record = pd.DataFrame([
         {
+            "run_id": run_id,
+            "load_timestamp": datetime.now(),
             "dataset_name": dataset_name,
             "rows_loaded": len(dataframe),
             "missing_values": dataframe.isnull().sum().sum(),
-            "errors_detected": errors_detected,
-            "status": status
+            "error_message": None,
+            "status": "SUCCESS"
         }
     ])
-"""
-"run_id": run_id,
-"load_timestamp": datetime.now(),
-"dataset_name": table_name,
-"rows_loaded": row_count,
-"missing_values": df.isnull().sum().sum(),
-"error_message": None,
-"status": "SUCCESS"
-"""
 
     audit_record.to_sql(
         "etl_audit_log",
@@ -61,7 +70,7 @@ def run_pipeline():
     print(f"=== Starting Healthcare ETL Pipeline | run_id: {run_id} ===")
 
     steps = [
-        ("1. Extract", extract.run),
+        #("1. Extract", extract.run),
         ("2. Transform", transform.run),
         ("3. Load", load.run)
     ]
@@ -69,7 +78,7 @@ def run_pipeline():
     try:
         for step_name, step_func in steps:
             print(f"\n--- Running {step_name} ---")
-            step_func()
+            step_func(engine, run_id)
             print(f"--- Completed {step_name} ---")
 
         elapsed = round(time.time() - start_time, 2)
