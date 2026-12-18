@@ -11,6 +11,7 @@ def write_data_quality_record(
     run_id,
     date,
     dataset_name,
+    pipeline_stage,
     metric_name,
     metric_value,
     engine        
@@ -21,6 +22,7 @@ def write_data_quality_record(
             "run_id": run_id,
             "check_timestamp": date,
             "dataset_name": dataset_name,
+            "pipeline_stage": pipeline_stage,
             "metric_name": metric_name,
             "metric_value": metric_value
         }
@@ -40,7 +42,8 @@ def run_post_transform_checks(
     run_id,
     df,
     dataset_name,
-    engine
+    engine,
+    pipeline_stage
 ):
 
     print("\n" + "=" * 50)
@@ -70,6 +73,7 @@ def run_post_transform_checks(
         run_id,
         datetime.now(),
         dataset_name,
+        pipeline_stage,
         "rows",
         len(df),
         engine
@@ -79,6 +83,7 @@ def run_post_transform_checks(
         run_id,
         datetime.now(),
         dataset_name,
+        pipeline_stage,
         "columns",
         len(df.columns),
         engine
@@ -98,6 +103,7 @@ def run_post_transform_checks(
         run_id,
         datetime.now(),
         dataset_name,
+        pipeline_stage,
         "missing_values",
         missing_values,
         engine
@@ -112,6 +118,7 @@ def run_post_transform_checks(
         run_id,
         datetime.now(),
         dataset_name,
+        pipeline_stage,
         "duplicate_rows",
         duplicate_rows,
         engine
@@ -141,6 +148,7 @@ def run_post_transform_checks(
         run_id,
         datetime.now(),
         dataset_name,
+        pipeline_stage,
         "completeness_pct",
         completeness_pct,
         engine
@@ -150,7 +158,7 @@ def run_post_transform_checks(
 # Function for running post load checks
 # Checks for missingness, duplicate rows, and completeness and writes metrics to SQL
 # For loop that goes through each dataset in SQL and calls the function
-def run_post_load_checks(run_id, engine):
+def run_post_load_checks(run_id, engine, pipeline_stage):
     excluded_datasets = {
         "etl_audit_log",
         "data_quality_metrics"
@@ -172,6 +180,7 @@ def run_post_load_checks(run_id, engine):
             run_id,
             datetime.now(),
             dataset,
+            pipeline_stage,
             "rows",
             rows,
             engine
@@ -184,6 +193,7 @@ def run_post_load_checks(run_id, engine):
             run_id,
             datetime.now(),
             dataset,
+            pipeline_stage,
             "columns",
             columns,
             engine
@@ -204,6 +214,7 @@ def run_post_load_checks(run_id, engine):
             run_id,
             datetime.now(),
             dataset,
+            pipeline_stage,
             "missing_values",
             missing_values,
             engine
@@ -219,6 +230,7 @@ def run_post_load_checks(run_id, engine):
             run_id,
             datetime.now(),
             dataset,
+            pipeline_stage,
             "duplicate_rows",
             duplicate_rows,
             engine
@@ -249,21 +261,8 @@ def run_post_load_checks(run_id, engine):
             run_id,
             datetime.now(),
             dataset,
+            pipeline_stage,
             "completeness_pct",
             completeness_pct,
             engine
         )
-
-
-# Keeping things basic for this project
-# Improvements to be made include:
-# - proper run_id (UUID or timestamp) for etl_audit_log and data_quality_metrics for easy joins
-# - throw and handle exceptions for fails at each ETL stage
-# - log data quality checks after transform and eventually after extract
-# - single entry point to run everything
-# - DQ (data quality) status for different metrics
-
-# Improvements Made:
-# - proper handling of 'Not Available' and 'Not Applicable' values in the tranform step
-# - context preservation by including a companion flag/status column for cells transformed to NULL that were 'Not Available' or 'Not Applicable'
-# - keeping numerical datatypes as is for aggregations and BI visualizations instead of forcing VARCHAR due N/A cell values

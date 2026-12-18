@@ -11,6 +11,8 @@ from dotenv import load_dotenv
 
 from sqlalchemy import create_engine
 
+from etl import data_quality_checks
+
 
 
 # Load variables from .env file
@@ -28,10 +30,12 @@ engine = create_engine(
 # Run this function before and after each ETL step
 # Function for creating an audit entry for reach dataset
 def write_audit_record(
-    run_id,
-    dataset_name,
-    dataframe,
-    engine
+    run_id: str,
+    dataset_name: str,
+    engine,
+    rows_loaded: int | None = None,
+    status: str = "SUCCESS",
+    error_message: str | None = None
 ):
 
     audit_record = pd.DataFrame([
@@ -39,19 +43,21 @@ def write_audit_record(
             "run_id": run_id,
             "load_timestamp": datetime.now(),
             "dataset_name": dataset_name,
-            "rows_loaded": len(dataframe),
-            "missing_values": dataframe.isnull().sum().sum(),
-            "error_message": None,
-            "status": "SUCCESS"
+            "rows_loaded": rows_loaded,
+            "error_message": error_message,
+            "status": status
         }
     ])
 
-    audit_record.to_sql(
-        "etl_audit_log",
-        engine,
-        if_exists="append",
-        index=False
-    )
+    try:
+        audit_record.to_sql(
+            "etl_audit_log",
+            engine,
+            if_exists="append",
+            index=False,
+        )
+    except Exception as db_err:
+        print(f"⚠️ Warning: Could not write to etl_audit_log: {db_err}")
 
 
 # When called at the start of a step, generates a run_id
@@ -67,29 +73,84 @@ def generate_run_id() -> str:
 def run_pipeline():
     run_id = generate_run_id()
     start_time = time.time()
+
     print(f"=== Starting Healthcare ETL Pipeline | run_id: {run_id} ===")
 
-    steps = [
-        #("1. Extract", extract.run),
-        ("2. Transform", transform.run),
-        ("3. Load", load.run)
-    ]
-
+    # --- STEP 1: EXTRACT ---
     try:
-        for step_name, step_func in steps:
-            print(f"\n--- Running {step_name} ---")
-            step_func(engine, run_id)
-            print(f"--- Completed {step_name} ---")
-
-        elapsed = round(time.time() - start_time, 2)
-        print(f"\n=== Pipeline finished successfully in {elapsed}s ===")
-
+        print("\n--- Running 1. Extract ---")
+        extract.run(run_id)
+        
+        write_audit_record(run_id, "Extract", engine, status="SUCCESS")
+        
+        print("--- Completed 1. Extract ---")
     except Exception as e:
-        print(f"\n❌ Pipeline failed during {step_name}: {e}")
+        print(f"\n❌ Pipeline failed during 1. Extract: {e}")
+        
+        write_audit_record(run_id, "Extract", engine, status="FAILED", error_message=e)
+        
         traceback.print_exc()
-        raise  # Stops immediately so downstream steps don't run on bad data
+        raise
+
+    # --- STEP 2: TRANSFORM (calls run_post_transform_checks internally) ---
+    try:
+        print("\n--- Running 2. Transform ---")
+        transform.run(engine, run_id)
+        
+        write_audit_record(run_id, "Transform", engine, status="SUCCESS")
+        
+        print("--- Completed 2. Transform ---")
+    except Exception as e:
+        print(f"\n❌ Pipeline failed during 2. Transform: {e}")
+        
+        write_audit_record(run_id, "Transform", engine, status="FAILED", error_message=e)
+        
+        traceback.print_exc()
+        raise
+
+    # --- STEP 3: LOAD + POST-LOAD DQ CHECKS ---
+    try:
+        print("\n--- Running 3. Load ---")
+        loaded_tables: dict[str, int] = load.run(engine, run_id)
+
+        for table_name, row_count in loaded_tables.items():
+            write_audit_record(
+                run_id=run_id,
+                dataset_name=table_name,
+                engine=engine,
+                rows_loaded=row_count,
+                status="SUCCESS",
+            )
+
+        print("Running post-load data quality checks...")
+        data_quality_checks.run_post_load_checks(run_id, engine, pipeline_stage="post_load")
+
+        print("--- Completed 3. Load ---")
+    except Exception as e:
+        print(f"\n❌ Pipeline failed during 3. Load: {e}")
+        
+        write_audit_record(run_id, "Load", engine, status="FAILED", error_message=e)
+        
+        traceback.print_exc()
+       
+        raise
+
+    elapsed = round(time.time() - start_time, 2)
+    print(f"\n=== Pipeline finished successfully in {elapsed}s ===")
 
 
 # Calls the run_pipeline function only if this file is run on its own and not imported
 if __name__ == "__main__":
     run_pipeline()
+
+
+
+# Improvements Made to Initial Code:
+# - run_id (UUID or timestamp) for etl_audit_log and data_quality_metrics for easy joins
+# - single entry point to run everything: run_pipeline.py
+# - proper handling of 'Not Available' and 'Not Applicable' values in the tranform step
+# - context preservation by including a companion flag/status column for cells transformed to NULL that were 'Not Available' or 'Not Applicable'
+# - keeping numerical datatypes as is for aggregations and BI visualizations instead of forcing VARCHAR due N/A cell values
+# - throw and handle exceptions for fails at each ETL stage
+# - DQ (data quality) status for different relevant metrics: # of rows/columns, missing values, missing rows, completeness
+# - log data quality checks after each ETL step

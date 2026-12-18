@@ -1,5 +1,6 @@
 import pandas as pd
 
+import time
 from datetime import datetime
 
 import requests
@@ -9,8 +10,6 @@ from utils.paths import RAW_DIR
 # For starting at different positions in main loop. Used for testing
 from itertools import islice
 
-from sqlalchemy.engine import Engine
-
 
 
 # Create Dataset Configuration
@@ -19,7 +18,8 @@ DATASETS = {
     "hcahps": "dgck-syfz",
     "unplanned_visits": "632h-zaca",
     "timely_care": "yv7e-xc69",
-    "spending": "rrqw-56er"
+    "spending": "rrqw-56er",
+    "footnote_crosswalk": "y9us-9xdf"
 }
 
 
@@ -46,8 +46,11 @@ def download_dataset(name, dataset_id):
 
         url = build_url(dataset_id, offset)
 
-        # GET request to server
-        response = requests.get(url)
+        # A timeout prevents the script from hanging forever if connection to CMS stalls
+        response = requests.get(url, timeout=30)
+
+        # Catch server hiccups
+        response.raise_for_status()
 
         # # Status 200 means good
         # print(f"\nStatus Code: {response.status_code}")
@@ -72,6 +75,10 @@ def download_dataset(name, dataset_id):
         limit = data["query"]["limit"]
         
         offset += limit
+
+        # # Add a tiny pause in the pagination loop to stay under CMS's rate limit
+        # # Avoids triggering 403 Forbidden error
+        # time.sleep(0.5)
 
     df = pd.DataFrame(all_records)
 
@@ -139,7 +146,7 @@ def download_dataset(name, dataset_id):
 
 
 # Main Loop
-def run(engine: Engine | None = None, run_id: str | None = None):
+def run(run_id: str | None = None):
     # Fallback if extract.py is run standalone outside of run_pipeline.py
     run_id = run_id or datetime.now().strftime("%Y%m%d_%H%M%S")
 

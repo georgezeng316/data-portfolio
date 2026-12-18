@@ -76,7 +76,8 @@ def run(engine: Engine, run_id: str | None = None):
         run_id,
         dim_hospitals,
         "dim_hospitals",
-        engine
+        engine,
+        pipeline_stage="post_transform"
     )
 
     # Save Processed Dimension Table
@@ -119,7 +120,8 @@ def run(engine: Engine, run_id: str | None = None):
         run_id,
         fact_hcahps,
         "fact_hcahps",
-        engine
+        engine,
+        pipeline_stage="post_transform"
     )
 
     fact_hcahps.to_csv(
@@ -159,7 +161,8 @@ def run(engine: Engine, run_id: str | None = None):
         run_id,
         fact_unplanned_visits,
         "fact_unplanned_visits",
-        engine
+        engine,
+        pipeline_stage="post_transform"
     )
 
     fact_unplanned_visits.to_csv(
@@ -243,7 +246,8 @@ def run(engine: Engine, run_id: str | None = None):
         run_id,
         fact_timely_care,
         "fact_timely_care",
-        engine
+        engine,
+        pipeline_stage="post_transform"
     )
 
     fact_timely_care.to_csv(
@@ -280,7 +284,8 @@ def run(engine: Engine, run_id: str | None = None):
         run_id,
         fact_spending,
         "fact_spending",
-        engine
+        engine,
+        pipeline_stage="post_transform"
     )
 
     fact_spending.to_csv(
@@ -288,6 +293,26 @@ def run(engine: Engine, run_id: str | None = None):
         "fact_spending.csv",
         index=False
     )
+
+    # Footnote Crosswalk
+    footnote_crosswalk = pd.read_csv(
+        RAW_DIR / "footnote_crosswalk.csv",
+        low_memory=False
+    )
+
+    data_quality_checks.run_post_transform_checks(
+        run_id,
+        footnote_crosswalk,
+        "footnote_crosswalk",
+        engine,
+        pipeline_stage="post_transform"
+    )
+
+    footnote_crosswalk.to_csv(
+            PROCESSED_DIR /
+            "footnote_crosswalk.csv",
+            index=False
+        )
 
     # Validate facility_id to be used as the primary key for dimension table
     print(f"\nNumber of uniques in facility_id: {dim_hospitals["facility_id"].nunique()}")
@@ -297,4 +322,4 @@ def run(engine: Engine, run_id: str | None = None):
 
 
 if __name__ == "__main__":
-    run()
+    run(engine)
