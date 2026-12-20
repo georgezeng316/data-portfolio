@@ -93,6 +93,7 @@ def run_post_transform_checks(
     missing = df.isnull().sum().sort_values(ascending=False)
     print("\nTop Missing Fields:")
     print(missing.head(10))
+    print()
 
 
 def run_post_load_checks(

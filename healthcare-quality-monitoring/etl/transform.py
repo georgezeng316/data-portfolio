@@ -165,9 +165,9 @@ def transform_hcahps(engine: Engine, run_id: str) -> int:
         low_memory=False
     )
 
-    # Controlled schema validation failure test
-    # REMOVE after testing
-    hcahps = hcahps.drop(columns=["patient_survey_star_rating"])
+    # # Controlled schema validation failure TEST
+    # # COMMENT after testing
+    # hcahps = hcahps.drop(columns=["patient_survey_star_rating"])
 
     validate_required_columns(
         hcahps,
@@ -451,6 +451,8 @@ def transform_footnote_crosswalk(engine: Engine, run_id: str) -> int:
             "footnote_crosswalk.csv",
             index=False
         )
+
+    return len(footnote_crosswalk)
 
 
 # Registry mapping dataset names to their transform functions

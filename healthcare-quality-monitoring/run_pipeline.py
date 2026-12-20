@@ -73,9 +73,9 @@ def generate_run_id() -> str:
 
 # Function for running ETL pipeline steps
 def run_pipeline():
-    run_id = generate_run_id()
-    #runid= "test_API_failure"
-    #run_id = "test_missing_expected_column"
+    #run_id = generate_run_id()
+    #run_id = "test_API_failure"
+    run_id = "test_missing_expected_column"
     start_time = time.time()
 
     print(f"=== Starting Healthcare ETL Pipeline | run_id: {run_id} ===")
@@ -86,7 +86,7 @@ def run_pipeline():
 
     for name, dataset_id in extract.DATASETS.items():
         try:
-            rows = extract.run(engine, run_id, name, dataset_id)
+            rows = extract.run_dataset(engine, run_id, name, dataset_id)
             total_extracted_rows += rows
 
             write_audit_record(
@@ -134,8 +134,6 @@ def run_pipeline():
                 rows_loaded=rows,
                 status="SUCCESS"
             )
-            
-            print("--- Completed 2. Transform ---")
         except Exception as e:
             print(f"\n❌ Pipeline failed during 2. Transform: {e}")
 
@@ -153,6 +151,8 @@ def run_pipeline():
             
             traceback.print_exc()
             raise
+
+    print(f"--- Completed 2. Transform ({total_transformed_rows} total rows) ---")
 
     # --- STEP 3: LOAD + POST-LOAD DQ CHECKS ---
     print("\n--- Running 3. Load ---")

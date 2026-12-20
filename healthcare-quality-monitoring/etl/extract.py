@@ -56,6 +56,10 @@ def download_dataset(run_id: str, engine: Engine, name: str, dataset_id: str) ->
         # A timeout prevents the script from hanging forever if connection to CMS stalls
         response = requests.get(url, timeout=30)
 
+        # Controlled API failure TEST
+        # COMMENT after testing
+        # response = requests.get(url, timeout=0.0001)
+
         # Catch server hiccups
         response.raise_for_status()
 
