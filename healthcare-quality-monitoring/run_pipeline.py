@@ -31,6 +31,7 @@ engine = create_engine(
 # Function for creating an audit entry for reach dataset
 def write_audit_record(
     run_id: str,
+    etl_stage: str,
     dataset_name: str,
     engine,
     rows_loaded: int | None = None,
@@ -41,7 +42,8 @@ def write_audit_record(
     audit_record = pd.DataFrame([
         {
             "run_id": run_id,
-            "load_timestamp": datetime.now(),
+            "timestamp": datetime.now(),
+            "etl_stage": etl_stage,
             "dataset_name": dataset_name,
             "rows_loaded": rows_loaded,
             "error_message": error_message,
@@ -72,68 +74,142 @@ def generate_run_id() -> str:
 # Function for running ETL pipeline steps
 def run_pipeline():
     run_id = generate_run_id()
+    #runid= "test_API_failure"
+    #run_id = "test_missing_expected_column"
     start_time = time.time()
 
     print(f"=== Starting Healthcare ETL Pipeline | run_id: {run_id} ===")
 
-    # --- STEP 1: EXTRACT ---
-    try:
-        print("\n--- Running 1. Extract ---")
-        extract.run(run_id)
-        
-        write_audit_record(run_id, "Extract", engine, status="SUCCESS")
-        
-        print("--- Completed 1. Extract ---")
-    except Exception as e:
-        print(f"\n❌ Pipeline failed during 1. Extract: {e}")
-        
-        write_audit_record(run_id, "Extract", engine, status="FAILED", error_message=e)
-        
-        traceback.print_exc()
-        raise
+    # --- STEP 1: EXTRACT (calls run_post_extract_checks internally) ---
+    print("\n--- Running 1. Extract ---")
+    total_extracted_rows = 0
 
-    # --- STEP 2: TRANSFORM (calls run_post_transform_checks internally) ---
-    try:
-        print("\n--- Running 2. Transform ---")
-        transform.run(engine, run_id)
-        
-        write_audit_record(run_id, "Transform", engine, status="SUCCESS")
-        
-        print("--- Completed 2. Transform ---")
-    except Exception as e:
-        print(f"\n❌ Pipeline failed during 2. Transform: {e}")
-        
-        write_audit_record(run_id, "Transform", engine, status="FAILED", error_message=e)
-        
-        traceback.print_exc()
-        raise
+    for name, dataset_id in extract.DATASETS.items():
+        try:
+            rows = extract.run(engine, run_id, name, dataset_id)
+            total_extracted_rows += rows
 
-    # --- STEP 3: LOAD + POST-LOAD DQ CHECKS ---
-    try:
-        print("\n--- Running 3. Load ---")
-        loaded_tables: dict[str, int] = load.run(engine, run_id)
-
-        for table_name, row_count in loaded_tables.items():
             write_audit_record(
                 run_id=run_id,
+                etl_stage="extract",
+                dataset_name=name,
+                engine=engine,
+                rows_loaded=rows,
+                status="SUCCESS"
+            )
+        except Exception as e:
+            print(f"\n❌ Pipeline failed during 1. Extract on '{name}': {e}")
+            
+            # Convert the exception object to a plain string before inserting
+            err_msg = f"{type(e).__name__}: {str(e)}"
+
+            write_audit_record(
+                run_id=run_id,
+                etl_stage="extract",
+                dataset_name=name,
+                engine=engine,
+                status="FAILED",
+                error_message=err_msg
+            )
+            
+            traceback.print_exc()
+            raise
+
+    print(f"--- Completed 1. Extract ({total_extracted_rows} total rows) ---")
+
+    # --- STEP 2: TRANSFORM ---
+    print("\n--- Running 2. Transform ---")
+    total_transformed_rows = 0
+
+    for name in transform.TRANSFORMERS:
+        try:
+            rows = transform.run_dataset(engine, run_id, name)
+            total_transformed_rows += rows
+            
+            write_audit_record(
+                run_id=run_id,
+                etl_stage="transform",
+                dataset_name=name,
+                engine=engine,
+                rows_loaded=rows,
+                status="SUCCESS"
+            )
+            
+            print("--- Completed 2. Transform ---")
+        except Exception as e:
+            print(f"\n❌ Pipeline failed during 2. Transform: {e}")
+
+            # Convert the exception object to a plain string before inserting
+            err_msg = f"{type(e).__name__}: {str(e)}"
+            
+            write_audit_record(
+                run_id,
+                etl_stage="transform",
+                dataset_name=name,
+                engine=engine,
+                status="FAILED",
+                error_message=err_msg
+            )
+            
+            traceback.print_exc()
+            raise
+
+    # --- STEP 3: LOAD + POST-LOAD DQ CHECKS ---
+    print("\n--- Running 3. Load ---")
+    total_loaded_rows = 0
+
+    for table_name in load.LOAD_ORDER:
+        try:
+            row_count = load.run_dataset(engine, run_id, table_name)
+            total_loaded_rows += row_count
+
+            write_audit_record(
+                run_id=run_id,
+                etl_stage="load",
                 dataset_name=table_name,
                 engine=engine,
                 rows_loaded=row_count,
                 status="SUCCESS",
             )
+        except Exception as e:
+            print(f"\n❌ Pipeline failed during 3. Load: {e}")
 
+            # Convert the exception object to a plain string before inserting
+            err_msg = f"{type(e).__name__}: {str(e)}"
+            
+            write_audit_record(
+                run_id=run_id,
+                etl_stage="load",
+                dataset_name=table_name,
+                engine=engine,
+                status="FAILED",
+                error_message=err_msg
+            )
+            
+            traceback.print_exc()
+            raise
+
+    try:
         print("Running post-load data quality checks...")
         data_quality_checks.run_post_load_checks(run_id, engine, pipeline_stage="post_load")
-
-        print("--- Completed 3. Load ---")
     except Exception as e:
-        print(f"\n❌ Pipeline failed during 3. Load: {e}")
-        
-        write_audit_record(run_id, "Load", engine, status="FAILED", error_message=e)
-        
+        print(f"\n❌ Pipeline failed during post-load data quality checks: {e}")
+
+        err_msg = f"{type(e).__name__}: {str(e)}"
+
+        write_audit_record(
+            run_id=run_id,
+            etl_stage="post_load_dq",
+            dataset_name="all_tables",
+            engine=engine,
+            status="FAILED",
+            error_message=err_msg,
+        )
+
         traceback.print_exc()
-       
         raise
+
+    print(f"--- Completed 3. Load ({total_loaded_rows} total rows) ---")
 
     elapsed = round(time.time() - start_time, 2)
     print(f"\n=== Pipeline finished successfully in {elapsed}s ===")
@@ -154,3 +230,5 @@ if __name__ == "__main__":
 # - throw and handle exceptions for fails at each ETL stage
 # - DQ (data quality) status for different relevant metrics: # of rows/columns, missing values, missing rows, completeness
 # - log data quality checks after each ETL step
+# - in etl_audit_log have each row represent each dataset within the extract and transform stages
+# - move dataset level loops out of each ETL step script and into step runner aligning with dataset-level logging to etl_audit_log

@@ -76,7 +76,8 @@ CREATE TABLE footnote_crosswalk(
 CREATE TABLE etl_audit_log (
     audit_id SERIAL PRIMARY KEY,
 	run_id VARCHAR(36) NOT NULL,
-	load_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	etl_stage VARCHAR(50),
     dataset_name VARCHAR(100),
     rows_loaded INTEGER,
     error_message TEXT,

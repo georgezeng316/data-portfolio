@@ -10,6 +10,13 @@ from utils.paths import RAW_DIR
 # For starting at different positions in main loop. Used for testing
 from itertools import islice
 
+from etl import data_quality_checks
+
+import os
+from dotenv import load_dotenv
+from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine
+
 
 
 # Create Dataset Configuration
@@ -24,7 +31,7 @@ DATASETS = {
 
 
 # Build URL Generator
-def build_url(dataset_id, offset):
+def build_url(dataset_id: str, offset: int) -> str:
 
     return (
         "https://data.cms.gov/provider-data/"
@@ -34,7 +41,7 @@ def build_url(dataset_id, offset):
 
 
 # Download Function
-def download_dataset(name, dataset_id):
+def download_dataset(run_id: str, engine: Engine, name: str, dataset_id: str) -> int:
 
     all_records = []
 
@@ -60,6 +67,11 @@ def download_dataset(name, dataset_id):
 
         # Extracts a list of key-value pairs (dictionary) from data
         records = data["results"]
+
+        if not records and len(all_records) < data["count"]:
+            raise ValueError(
+                f"{name}: Empty API page at offset {offset}"
+            )
 
         all_records.extend(records)
 
@@ -106,16 +118,18 @@ def download_dataset(name, dataset_id):
     #     data["count"]
     # )
 
-    print("API Count:",
-        data["count"]
-    )
-
     expected_count = data["count"]
 
+    print("API Count:", expected_count)
+
     if len(all_records) != expected_count:
-        print("WARNING: Extraction count mismatch")
-    else:
-        print("Extraction validated")
+        raise ValueError(
+            f"{name}: Extraction count mismatch. "
+            f"Expected {expected_count}, "
+            f"received {len(all_records)}."
+        )
+
+    print("Extraction validated")
 
     file_path = RAW_DIR / f"{name}.csv"
 
@@ -124,10 +138,11 @@ def download_dataset(name, dataset_id):
         index=False
     )
 
-    print(
-        f"Saved to: {file_path}"
-    )
-        
+    print(f"Saved to: {file_path}")
+
+    # Post extract data quality check
+    data_quality_checks.run_post_extract_checks(run_id, engine, df, name, pipeline_stage="post_extract")
+    
     return len(df)
 
     # # Check what the data type is. Usually either a dictionary or list
@@ -145,8 +160,14 @@ def download_dataset(name, dataset_id):
     # return
 
 
-# Main Loop
-def run(run_id: str | None = None):
+# Single-dataset entry point called by run_pipeline.py
+def run_dataset(engine: Engine, run_id: str, name: str, dataset_id: str) -> int:
+    return download_dataset(run_id, engine, name, dataset_id)
+
+
+# Standalone runner if extract.py is executed directly
+def run(engine: Engine, run_id: str | None = None):
+
     # Fallback if extract.py is run standalone outside of run_pipeline.py
     run_id = run_id or datetime.now().strftime("%Y%m%d_%H%M%S")
 
@@ -154,25 +175,19 @@ def run(run_id: str | None = None):
 
     for name, dataset_id in DATASETS.items():
 
-        rows = download_dataset(
-            name,
-            dataset_id
-        )
-        
-        total_rows += rows
+        rows = run_dataset(engine, run_id, name, dataset_id)
 
+        total_rows += rows
         # break   # Stop loop after first dataset for checks
         
-
     print("\nExtraction Complete")
-
-    print(
-        f"Total Rows: {total_rows}"
-    )
-
-    print(
-        f"Timestamp: {datetime.now()}"
-    )
+    print(f"Total Rows: {total_rows}")
+    print(f"Timestamp: {datetime.now()}")
 
 if __name__ == "__main__":
-    run()
+    load_dotenv()
+    password = os.getenv("DB_PASSWORD")
+    standalone_engine = create_engine(
+        f"postgresql+psycopg2://postgres:{password}@localhost:5432/healthcare_quality"
+    )
+    run(standalone_engine)
