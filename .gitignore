@@ -7,8 +7,10 @@ healthcare-quality-monitoring/data/processed
 # Jupyter checkpoints
 .ipynb_checkpoints/
 
-# Python cache
+# Python
 __pycache__/
+*.pyc
+.pytest_cache/
 
 # Models (optional)
 *.pkl
@@ -18,3 +20,6 @@ __pycache__/
 
 # README Templates
 .README_Templates/
+
+# Adhoc
+healthcare-quality-monitoring/sql/adhoc

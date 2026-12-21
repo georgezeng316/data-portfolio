@@ -1,19 +1,3 @@
-CREATE TABLE dim_hospitals (
-    facility_id VARCHAR(20) PRIMARY KEY,
-	hospital_name VARCHAR(255),
-	address VARCHAR(255),
-	city VARCHAR(100),
-	state VARCHAR(10),
-	zip_code VARCHAR(20),
-	county VARCHAR(100),
-	hospital_type VARCHAR(100),
-	hospital_ownership VARCHAR(100),
-	emergency_services VARCHAR(10),
-	birthing_friendly VARCHAR(10),
-	overall_rating INTEGER,
-	overall_rating_footnote VARCHAR(10)
-);
-
 CREATE TABLE fact_hcahps (
 	id SERIAL PRIMARY KEY,
 	facility_id VARCHAR(20),
@@ -72,24 +56,3 @@ CREATE TABLE footnote_crosswalk(
 	footnote VARCHAR(20),
 	footnote_text VARCHAR(300)
 )
-
-CREATE TABLE etl_audit_log (
-    audit_id SERIAL PRIMARY KEY,
-	run_id VARCHAR(36) NOT NULL,
-	timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-	etl_stage VARCHAR(50),
-    dataset_name VARCHAR(100),
-    rows_loaded INTEGER,
-    error_message TEXT,
-    status VARCHAR(50)
-);
-
-CREATE TABLE data_quality_metrics (
-    metric_id SERIAL PRIMARY KEY,
-	run_id VARCHAR(36) NOT NULL,
-    check_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    dataset_name VARCHAR(100),
-	pipeline_stage VARCHAR(30),
-    metric_name VARCHAR(100),
-    metric_value NUMERIC
-);

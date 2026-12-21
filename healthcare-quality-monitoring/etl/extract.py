@@ -40,6 +40,32 @@ def build_url(dataset_id: str, offset: int) -> str:
     )
 
 
+# Function for fetching data with exponential backoff
+# Handles interruptions in connection and retries
+def fetch_with_backoff(url, max_retries=4, base_delay=2):
+    for attempt in range(max_retries):
+        # # Controlled API failure TEST
+        # # COMMENT after testing
+        # response = requests.get(url, timeout=0.0001)
+
+        # A timeout prevents the script from hanging forever if connection to CMS stalls
+        response = requests.get(url, timeout=30)
+        
+        if response.status_code == 200:
+            return response
+        
+        if response.status_code in (502, 503, 504):
+            # Respect Retry-After header if CMS provides one, otherwise back off
+            retry_after = response.headers.get("Retry-After")
+            wait = int(retry_after) if retry_after and retry_after.isdigit() else base_delay * (2 ** attempt)
+            print(f"Server returned {response.status_code}. Retrying in {wait}s...")
+            time.sleep(wait)
+        else:
+            response.raise_for_status()
+            
+    raise RuntimeError(f"CMS API still unavailable after {max_retries} attempts.")
+
+
 # Download Function
 def download_dataset(run_id: str, engine: Engine, name: str, dataset_id: str) -> int:
 
@@ -53,13 +79,8 @@ def download_dataset(run_id: str, engine: Engine, name: str, dataset_id: str) ->
 
         url = build_url(dataset_id, offset)
 
-        # A timeout prevents the script from hanging forever if connection to CMS stalls
-        response = requests.get(url, timeout=30)
-
-        # Controlled API failure TEST
-        # COMMENT after testing
-        # response = requests.get(url, timeout=0.0001)
-
+        response = fetch_with_backoff(url, max_retries=5, base_delay=2)
+      
         # Catch server hiccups
         response.raise_for_status()
 
@@ -88,9 +109,7 @@ def download_dataset(run_id: str, engine: Engine, name: str, dataset_id: str) ->
         if len(all_records) >= data["count"]:
             break
 
-        limit = data["query"]["limit"]
-        
-        offset += limit
+        offset += len(records)
 
         # # Add a tiny pause in the pagination loop to stay under CMS's rate limit
         # # Avoids triggering 403 Forbidden error

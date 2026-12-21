@@ -73,9 +73,9 @@ def generate_run_id() -> str:
 
 # Function for running ETL pipeline steps
 def run_pipeline():
-    #run_id = generate_run_id()
-    #run_id = "test_API_failure"
-    run_id = "test_missing_expected_column"
+    run_id = generate_run_id()
+    # run_id = "test_API_failure"
+    # run_id = "test_missing_expected_column"
     start_time = time.time()
 
     print(f"=== Starting Healthcare ETL Pipeline | run_id: {run_id} ===")
@@ -220,13 +220,18 @@ if __name__ == "__main__":
     run_pipeline()
 
 
+# Possbile Enhancements:
+# - (minor) remove loop in data_quality_checks.run_post_load_checks and rely on loop in run_pipeline
+# - Automation with DAG and orchestrator
+# - PySpark and Snowflake integration 
+
 
 # Improvements Made to Initial Code:
 # - run_id (UUID or timestamp) for etl_audit_log and data_quality_metrics for easy joins
-# - single entry point to run everything: run_pipeline.py
+# - single entry point (step runner) to run everything: run_pipeline.py
 # - proper handling of 'Not Available' and 'Not Applicable' values in the tranform step
 # - context preservation by including a companion flag/status column for cells transformed to NULL that were 'Not Available' or 'Not Applicable'
-# - keeping numerical datatypes as is for aggregations and BI visualizations instead of forcing VARCHAR due N/A cell values
+# - keeping numerical datatypes as is for aggregations and BI visualizations instead of forcing VARCHAR due to N/A cell values
 # - throw and handle exceptions for fails at each ETL stage
 # - DQ (data quality) status for different relevant metrics: # of rows/columns, missing values, missing rows, completeness
 # - log data quality checks after each ETL step
