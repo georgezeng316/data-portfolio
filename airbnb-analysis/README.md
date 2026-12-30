@@ -238,9 +238,3 @@ airbnb-analysis/
 - Develop predictive models for listing prices
 - Conduct geographic clustering analysis
 - Build an interactive dashboard using Power BI
-
----
-
-## Status
-
-✅ Complete (Version 1.0)

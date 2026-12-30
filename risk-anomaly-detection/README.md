@@ -78,7 +78,7 @@ In environments where missed fraud is costly, recall-oriented models may be pref
 
 ### Model Performance Comparison
 
-![Model Comparison](reports/model_comparison.png)
+![Model Comparison](reports/model_performance_comparison.png)
 
 ### Feature Importance
 
