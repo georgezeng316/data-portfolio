@@ -10,9 +10,9 @@ My workflow bridges exploratory analysis, SQL data modeling, statistical testing
 
 | Project | Focus Area | Tech Stack |
 | :--- | :--- | :--- |
-| **[Healthcare Quality Monitoring System](#healthcare-quality-monitoring)** | ETL Pipeline & Data Monitoring | `Python`, `SQL`, `PostgreSQL`, `Power BI` |
-| **[NYC Airbnb Market Analysis](#airbnb-analysis)** | Exploratory Data Analysis & Business Intelligence | `Python` - (`Pandas`, `NumPy`, `Matplotlib`, `Seaborn`), `SQL`, `PostgreSQL`, `Power BI` |
-| **[Credit Card Fraud Detection](#risk-anomaly-detection)** | Predictive Modeling & Anomaly Detection | `Python` - (`Scikit-Learn`, `RandomForest`, `XGBoost`, `Matplotlib`, `Seaborn`) |
+| **[Healthcare Quality Monitoring System](./healthcare-quality-monitoring)** | ETL Pipeline & Data Monitoring | `Python`, `SQL`, `PostgreSQL`, `Power BI` |
+| **[NYC Airbnb Market Analysis](./airbnb-analysis)** | Exploratory Data Analysis & Business Intelligence | `Python` - (`Pandas`, `NumPy`, `Matplotlib`, `Seaborn`), `SQL`, `PostgreSQL`, `Power BI` |
+| **[Credit Card Fraud Detection](./risk-anomaly-detection)** | Predictive Modeling & Anomaly Detection | `Python` - (`Scikit-Learn`, `RandomForest`, `XGBoost`, `Matplotlib`, `Seaborn`) |
 
 ---
 
