@@ -1,3 +1,7 @@
-theme: jekyll-theme-midnight
+remote_theme: jekyll/minima
+plugins:
+  - jekyll-remote-theme
+minima:
+  skin: dark
 title: Data Analytics Portfolio
 description: End-to-end data analytics, ETL engineering, and machine learning projects
