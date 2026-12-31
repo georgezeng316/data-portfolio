@@ -1,0 +1,30 @@
+<style>
+  /* Hide the redundant top site header so only your README title shows */
+  .site-header {
+    display: none;
+  }
+  .mermaid {
+    text-align: center;
+    margin: 1.5rem 0;
+  }
+</style>
+
+<script type="module">
+  import mermaid from 'https://jsdelivr.net';
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const blocks = document.querySelectorAll('code.language-mermaid, div.language-mermaid');
+    blocks.forEach((block) => {
+      const target = block.tagName === 'CODE' ? block.parentElement : block;
+      const div = document.createElement('div');
+      div.className = 'mermaid';
+      div.textContent = block.textContent.trim();
+      target.replaceWith(div);
+    });
+
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark'
+    });
+  });
+</script>
